@@ -4,12 +4,27 @@ import helmet from 'helmet';
 import morgan from 'morgan';
 import rateLimit from 'express-rate-limit';
 import dotenv from 'dotenv';
+import mongoose from 'mongoose';
 
 // Load environment variables
 dotenv.config();
 
 const app = express();
-const PORT = process.env.PORT || 5000;
+const PORT = process.env.PORT;
+
+// --- Database Connection ---
+const connectDB = async () => {
+  try {
+    const mongoURI = process.env.MONGO_URI;
+    console.log('🔌 Attempting to connect to MongoDB...');
+    
+    await mongoose.connect(mongoURI);
+    console.log('✅ MongoDB connected successfully!');
+  } catch (error) {
+    console.error('❌ MongoDB connection error:', error.message);
+  }
+};
+
 
 
 // Import routes
@@ -66,7 +81,7 @@ app.use((err, req, res, next) => {
   console.error('Error:', err);
   
   // Default error
-  let statusCode = err.statusCode || 500;
+  let statusCode = err.statusCode;
   let message = err.message || 'Internal Server Error';
   
   // Mongoose validation error
@@ -95,12 +110,28 @@ app.use((err, req, res, next) => {
 });
 
 // Start server
-app.listen(PORT, () => {
-  console.log(`🚀 Server running on port ${PORT}`);
-  console.log(`📱 Environment: ${process.env.NODE_ENV}`);
-  console.log(`🔗 API Base URL: http://localhost:${PORT}`);
-  console.log(`💚 Health Check: http://localhost:${PORT}/health`);
-});
+// --- Start Server ---
+const startServer = async () => {
+  try {
+    // 1. Await the database connection. The code will pause here until it's done.
+    await connectDB();
+
+    // 2. ONLY after a successful connection, start the Express server.
+    app.listen(PORT, () => {
+      console.log(`🚀 Server running on port ${PORT}`);
+      console.log(`📱 Environment: ${process.env.NODE_ENV}`);
+      console.log(`🔗 API Base URL: http://localhost:${PORT}`);
+      console.log(`💚 Health Check: http://localhost:${PORT}/health`);
+    });
+  } catch (error) {
+    // If connectDB fails, this will catch the error, and the server won't start.
+    console.error('❌ Failed to connect to MongoDB. Server is not starting.');
+    process.exit(1); // Exit the process with an error code
+  }
+};
+
+// Execute the startup function
+startServer();
 
 // Handle unhandled promise rejections
 process.on('unhandledRejection', (err) => {
